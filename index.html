@@ -1,0 +1,630 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dashboard KOL dan marketplace</title>
+<meta name="claude:search" content="Dashboard demo dengan data dummy untuk brand skincare anak fiktif: pendapatan mingguan per channel marketplace, ROAS kampanye KOL per tier, repeat order per kohort, dan 10 KOL teratas. Satu halaman yang hanya dibaca, dengan grafik batang bertumpuk, batang horizontal, heatmap dan tabel. Mirip laporan performa influencer dan penjualan e-commerce.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* Tata letak: satu kolom 1100px, ringkasan di atas, kartu grafik di bawah. Palet dingin biru-hijau dengan aksen amber. */
+:root{
+  --bg:#f3f6f7; --panel:#ffffff; --ink:#12232b; --muted:#5a6a72; --line:#dbe3e6;
+  --c1:#0e7c86; --c2:#d98c2b; --c3:#4a6fa5; --c4:#c4566b;
+  --good:#1c7a45; --bad:#b3362f;
+  --font:'Plus Jakarta Sans',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#0f1a1f; --panel:#16252c; --ink:#e8f0f2; --muted:#9fb2ba; --line:#2a3d46;
+    --c1:#3fc1cc; --c2:#f0b35a; --c3:#8fb1e3; --c4:#ec8aa0; --good:#5fd08e; --bad:#ff8b82;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0f1a1f; --panel:#16252c; --ink:#e8f0f2; --muted:#9fb2ba; --line:#2a3d46;
+  --c1:#3fc1cc; --c2:#f0b35a; --c3:#8fb1e3; --c4:#ec8aa0; --good:#5fd08e; --bad:#ff8b82;
+  color-scheme:dark;
+}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--font);font-size:15px;line-height:1.5}
+.wrap{max-width:1100px;margin:0 auto;padding:24px 16px 48px}
+h1,h2,p{margin:0}
+h1,h2{text-wrap:balance}
+.num{font-variant-numeric:tabular-nums}
+</style>
+</head>
+<body>
+<main class="wrap">
+
+<style>
+.top{display:flex;flex-direction:column;gap:10px;margin-bottom:20px}
+.badge{align-self:flex-start;font-size:12px;font-weight:600;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:3px 11px;background:var(--panel)}
+h1{font-size:clamp(24px,4vw,34px);line-height:1.2;font-weight:700;letter-spacing:-0.01em}
+.lead{font-size:17px;line-height:1.55;max-width:72ch}
+.lead b{font-weight:600}
+</style>
+<header class="top">
+  <span class="badge">Demo dengan data dummy, brand fiktif</span>
+  <h1>Performa KOL dan marketplace skincare anak</h1>
+  <p class="lead" id="lead"></p>
+</header>
+
+<style>
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(190px,100%),1fr));gap:12px;margin-bottom:12px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px;min-width:0}
+.tile .lab{font-size:12.5px;color:var(--muted)}
+.tile .val{font-size:28px;font-weight:700;line-height:1.25;margin-top:4px;letter-spacing:-0.01em}
+.tile .sub{font-size:12.5px;color:var(--muted);margin-top:2px;min-height:18px}
+.tile .sub.up{color:var(--good)} .tile .sub.down{color:var(--bad)}
+</style>
+<section class="tiles" aria-label="Ringkasan">
+  <div class="card tile"><div class="lab">Pendapatan marketplace, 28 hari terakhir</div><div class="val num" id="t-rev"></div><div class="sub num" id="t-rev-c"></div></div>
+  <div class="card tile"><div class="lab">Jumlah pesanan, 28 hari terakhir</div><div class="val num" id="t-ord"></div><div class="sub num" id="t-ord-c"></div></div>
+  <div class="card tile"><div class="lab">ROAS KOL, semua kampanye</div><div class="val num" id="t-roas"></div><div class="sub num" id="t-cost"></div></div>
+  <div class="card tile"><div class="lab">Repeat order di bulan ke-1</div><div class="val num" id="t-rep"></div><div class="sub">dari pembeli pertama kali, rata-rata kohort</div></div>
+</section>
+
+<style>
+.full{margin-bottom:12px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(340px,100%),1fr));gap:12px;margin-bottom:12px}
+.card h2{font-size:17px;font-weight:600;line-height:1.3}
+.card .hint{font-size:12.5px;color:var(--muted);margin:2px 0 12px}
+.chart{position:relative;min-height:180px}
+.chart svg{display:block;max-width:100%}
+.ax{fill:var(--muted);font-size:11px;font-family:var(--font)}
+.gl{stroke:var(--line);stroke-width:1}
+.lbl{fill:var(--ink);paint-order:stroke;stroke:var(--panel);stroke-width:4px;stroke-linejoin:round;font-size:13px;font-family:var(--font);font-variant-numeric:tabular-nums}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:8px;font-size:12.5px;color:var(--muted)}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px}
+.tip{position:absolute;z-index:3;pointer-events:none;max-width:260px;background:var(--panel);border:1px solid var(--line);box-shadow:0 6px 18px rgba(0,0,0,.18);border-radius:8px;padding:8px 10px;font-size:12.5px;color:var(--ink)}
+.tip div:first-child{font-weight:600;margin-bottom:2px}
+.hit{fill:transparent;cursor:crosshair}
+</style>
+<section class="card full" id="card-weekly">
+  <h2>Pendapatan mingguan per channel</h2>
+  <p class="hint">Pendapatan kotor per minggu (Senin sampai Minggu), dipisah per channel marketplace</p>
+  <div class="chart" id="weekly"></div>
+</section>
+
+<div class="grid2">
+  <section class="card" id="card-tier">
+    <h2>ROAS KOL per tier</h2>
+    <p class="hint">Pendapatan terlacak dibagi biaya kampanye. Garis putus-putus menandai impas (1x)</p>
+    <div class="chart" id="tier"></div>
+  </section>
+  <section class="card" id="card-cohort">
+    <h2>Repeat order per kohort</h2>
+    <p class="hint">Persentase pembeli pertama di bulan kohort yang order lagi pada bulan ke-1 sampai ke-5</p>
+    <div class="scroll"><table class="t heat" aria-label="Repeat order per kohort"><thead><tr><th>Kohort</th><th>Pembeli</th><th>Bln 1</th><th>Bln 2</th><th>Bln 3</th><th>Bln 4</th><th>Bln 5</th></tr></thead><tbody id="cohort"></tbody></table></div>
+  </section>
+</div>
+
+<style>
+.scroll{overflow-x:auto}
+.t{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:14px}
+.t th,.t td{padding:7px 10px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+.t th{font-size:12px;font-weight:500;color:var(--muted)}
+.t th:first-child,.t td:first-child,.t .l{text-align:left}
+.heat th,.heat td{text-align:center}
+.heat th:first-child,.heat td:first-child{text-align:left}
+.dim{color:var(--muted)}
+</style>
+<section class="card full" id="card-kol">
+  <h2>10 KOL dengan ROAS tertinggi</h2>
+  <p class="hint">Gabungan semua kampanye per KOL. ID KOL fiktif</p>
+  <div class="scroll"><table class="t" aria-label="10 KOL dengan ROAS tertinggi"><thead><tr><th>KOL</th><th class="l">Tier</th><th class="l">Platform</th><th>Kampanye</th><th>Biaya</th><th>Pesanan</th><th>Pendapatan</th><th>ROAS</th></tr></thead><tbody id="kol"></tbody></table></div>
+</section>
+
+<style>
+.foot{margin-top:16px;font-size:13px;color:var(--muted)}
+.foot summary{cursor:pointer;font-weight:500}
+.foot summary:focus-visible{outline:2px solid var(--c1);outline-offset:3px;border-radius:4px}
+.foot p{margin-top:8px;max-width:75ch}
+</style>
+<details class="foot">
+  <summary>Definisi dan catatan data</summary>
+  <p>ROAS (return on ad spend) adalah pendapatan terlacak dari kampanye dibagi biaya kampanye. Di bawah 1x berarti penjualan langsung belum menutup biaya, meski kampanye bisa tetap berguna untuk awareness.</p>
+  <p>Repeat order bulan ke-N adalah persentase pembeli pertama di bulan kohort yang membeli lagi N bulan sesudahnya. Bulan yang belum selesai tidak dihitung.</p>
+  <p>Semua angka di halaman ini adalah data dummy acak untuk demo, bukan data perusahaan atau brand mana pun. Periode data: <span id="period"></span>.</p>
+</details>
+
+</main>
+
+<script type="text/plain" id="d-sales">date,channel,orders,revenue_idr,ad_spend_idr
+2026-09-21,Shopee,152,19484000,2369000
+2026-09-21,Tokopedia,121,16363000,1365000
+2026-09-21,TikTok Shop,85,10371000,1280000
+2026-09-21,Lazada,46,6382000,741000
+2026-09-22,Shopee,146,18105000,1935000
+2026-09-22,Tokopedia,104,14078000,1675000
+2026-09-22,TikTok Shop,82,9891000,1315000
+2026-09-22,Lazada,53,6906000,588000
+2026-09-23,Shopee,178,23618000,3070000
+2026-09-23,Tokopedia,117,16641000,1241000
+2026-09-23,TikTok Shop,94,10815000,1265000
+2026-09-23,Lazada,57,8043000,903000
+2026-09-24,Shopee,152,19948000,1831000
+2026-09-24,Tokopedia,122,17162000,1612000
+2026-09-24,TikTok Shop,94,10581000,1275000
+2026-09-24,Lazada,51,7092000,752000
+2026-09-25,Shopee,131,16282000,1550000
+2026-09-25,Tokopedia,128,19106000,1887000
+2026-09-25,TikTok Shop,105,11980000,1118000
+2026-09-25,Lazada,55,7023000,789000
+2026-09-26,Shopee,176,22859000,2245000
+2026-09-26,Tokopedia,133,18845000,1578000
+2026-09-26,TikTok Shop,125,14674000,1729000
+2026-09-26,Lazada,54,7666000,991000
+2026-09-27,Shopee,149,19461000,1721000
+2026-09-27,Tokopedia,128,18830000,1885000
+2026-09-27,TikTok Shop,93,10886000,1145000
+2026-09-27,Lazada,58,7613000,548000
+2026-09-28,Shopee,137,17448000,1769000
+2026-09-28,Tokopedia,105,14891000,1866000
+2026-09-28,TikTok Shop,99,11698000,1678000
+2026-09-28,Lazada,55,7699000,797000
+2026-09-29,Shopee,169,21156000,2645000
+2026-09-29,Tokopedia,109,14732000,1641000
+2026-09-29,TikTok Shop,105,12320000,1891000
+2026-09-29,Lazada,46,6558000,791000
+2026-09-30,Shopee,150,18662000,1864000
+2026-09-30,Tokopedia,123,16621000,1909000
+2026-09-30,TikTok Shop,99,11001000,924000
+2026-09-30,Lazada,55,7497000,944000
+2026-10-01,Shopee,178,22095000,2370000
+2026-10-01,Tokopedia,135,19749000,2516000
+2026-10-01,TikTok Shop,104,11764000,1254000
+2026-10-01,Lazada,48,6545000,760000
+2026-10-02,Shopee,179,23518000,1837000
+2026-10-02,Tokopedia,126,17297000,1821000
+2026-10-02,TikTok Shop,133,15703000,1415000
+2026-10-02,Lazada,53,7300000,921000
+2026-10-03,Shopee,182,22754000,2155000
+2026-10-03,Tokopedia,115,16934000,1714000
+2026-10-03,TikTok Shop,125,14053000,2079000
+2026-10-03,Lazada,60,7664000,696000
+2026-10-04,Shopee,156,18832000,1895000
+2026-10-04,Tokopedia,149,20721000,1828000
+2026-10-04,TikTok Shop,119,14798000,1852000
+2026-10-04,Lazada,59,8256000,654000
+2026-10-05,Shopee,137,17192000,1821000
+2026-10-05,Tokopedia,117,16970000,1259000
+2026-10-05,TikTok Shop,103,12769000,1114000
+2026-10-05,Lazada,52,7058000,849000
+2026-10-06,Shopee,134,16511000,1860000
+2026-10-06,Tokopedia,126,18703000,1454000
+2026-10-06,TikTok Shop,96,11351000,1735000
+2026-10-06,Lazada,50,6475000,781000
+2026-10-07,Shopee,149,18875000,1410000
+2026-10-07,Tokopedia,132,18305000,1659000
+2026-10-07,TikTok Shop,115,14026000,1598000
+2026-10-07,Lazada,58,7800000,698000
+2026-10-08,Shopee,157,20811000,2452000
+2026-10-08,Tokopedia,129,19013000,2298000
+2026-10-08,TikTok Shop,122,15050000,1964000
+2026-10-08,Lazada,65,8678000,1015000
+2026-10-09,Shopee,181,24450000,2228000
+2026-10-09,Tokopedia,120,16338000,1695000
+2026-10-09,TikTok Shop,113,12709000,1723000
+2026-10-09,Lazada,54,7339000,764000
+2026-10-10,Shopee,275,34220000,3536000
+2026-10-10,Tokopedia,227,30692000,2634000
+2026-10-10,TikTok Shop,211,25449000,3529000
+2026-10-10,Lazada,89,12336000,1001000
+2026-10-11,Shopee,164,20430000,2457000
+2026-10-11,Tokopedia,128,17720000,1575000
+2026-10-11,TikTok Shop,130,15177000,2256000
+2026-10-11,Lazada,60,8369000,794000
+2026-10-12,Shopee,160,19308000,1494000
+2026-10-12,Tokopedia,121,17565000,1837000
+2026-10-12,TikTok Shop,124,15123000,1932000
+2026-10-12,Lazada,49,6738000,720000
+2026-10-13,Shopee,168,20770000,2030000
+2026-10-13,Tokopedia,120,18020000,2211000
+2026-10-13,TikTok Shop,112,13504000,2032000
+2026-10-13,Lazada,44,5861000,743000
+2026-10-14,Shopee,151,19181000,1370000
+2026-10-14,Tokopedia,141,20491000,1790000
+2026-10-14,TikTok Shop,142,15997000,2228000
+2026-10-14,Lazada,52,6867000,853000
+2026-10-15,Shopee,156,20114000,2279000
+2026-10-15,Tokopedia,129,17466000,1871000
+2026-10-15,TikTok Shop,133,15419000,2014000
+2026-10-15,Lazada,57,7839000,562000
+2026-10-16,Shopee,162,20448000,1725000
+2026-10-16,Tokopedia,130,18285000,1521000
+2026-10-16,TikTok Shop,144,17321000,2621000
+2026-10-16,Lazada,61,8417000,790000
+2026-10-17,Shopee,186,22446000,1944000
+2026-10-17,Tokopedia,151,21388000,1836000
+2026-10-17,TikTok Shop,134,15990000,2310000
+2026-10-17,Lazada,71,9646000,1052000
+2026-10-18,Shopee,197,24506000,2646000
+2026-10-18,Tokopedia,137,20048000,1785000
+2026-10-18,TikTok Shop,140,17468000,2059000
+2026-10-18,Lazada,58,8272000,916000
+2026-10-19,Shopee,178,23894000,2245000
+2026-10-19,Tokopedia,106,15912000,2022000
+2026-10-19,TikTok Shop,127,14705000,1448000
+2026-10-19,Lazada,59,7830000,847000
+2026-10-20,Shopee,149,19733000,2069000
+2026-10-20,Tokopedia,123,16812000,1810000
+2026-10-20,TikTok Shop,142,17662000,2518000
+2026-10-20,Lazada,60,8426000,945000
+2026-10-21,Shopee,174,21161000,1955000
+2026-10-21,Tokopedia,116,16929000,1325000
+2026-10-21,TikTok Shop,132,14676000,1462000
+2026-10-21,Lazada,38,5345000,561000
+2026-10-22,Shopee,142,17916000,2289000
+2026-10-22,Tokopedia,122,17359000,1886000
+2026-10-22,TikTok Shop,146,16371000,2239000
+2026-10-22,Lazada,60,7938000,680000
+2026-10-23,Shopee,197,26085000,2080000
+2026-10-23,Tokopedia,142,19663000,2015000
+2026-10-23,TikTok Shop,125,14199000,1956000
+2026-10-23,Lazada,67,8513000,905000
+2026-10-24,Shopee,175,23239000,2885000
+2026-10-24,Tokopedia,149,22374000,2904000
+2026-10-24,TikTok Shop,163,18495000,2271000
+2026-10-24,Lazada,67,8680000,1070000
+2026-10-25,Shopee,193,25129000,1762000
+2026-10-25,Tokopedia,176,24616000,2267000
+2026-10-25,TikTok Shop,192,22955000,2137000
+2026-10-25,Lazada,77,11000000,1090000
+2026-10-26,Shopee,178,22459000,2404000
+2026-10-26,Tokopedia,114,16475000,1497000
+2026-10-26,TikTok Shop,140,16558000,2379000
+2026-10-26,Lazada,51,7037000,685000
+2026-10-27,Shopee,163,21563000,1623000
+2026-10-27,Tokopedia,127,18023000,1599000
+2026-10-27,TikTok Shop,140,16173000,1948000
+2026-10-27,Lazada,50,6614000,823000
+2026-10-28,Shopee,169,21380000,1723000
+2026-10-28,Tokopedia,113,16636000,1384000
+2026-10-28,TikTok Shop,142,17333000,1967000
+2026-10-28,Lazada,51,7136000,663000
+2026-10-29,Shopee,191,24908000,1934000
+2026-10-29,Tokopedia,152,20982000,2521000
+2026-10-29,TikTok Shop,140,16410000,1550000
+2026-10-29,Lazada,64,8772000,737000
+2026-10-30,Shopee,202,24687000,2163000
+2026-10-30,Tokopedia,139,19639000,1848000
+2026-10-30,TikTok Shop,176,21202000,2295000
+2026-10-30,Lazada,59,8136000,1020000
+2026-10-31,Shopee,222,29960000,3297000
+2026-10-31,Tokopedia,138,19705000,1628000
+2026-10-31,TikTok Shop,161,19962000,2718000
+2026-10-31,Lazada,66,8387000,868000
+2026-11-01,Shopee,190,24741000,2347000
+2026-11-01,Tokopedia,157,23038000,2271000
+2026-11-01,TikTok Shop,174,19392000,1936000
+2026-11-01,Lazada,57,7345000,890000
+2026-11-02,Shopee,168,20754000,2022000
+2026-11-02,Tokopedia,131,18104000,1952000
+2026-11-02,TikTok Shop,162,19205000,1629000
+2026-11-02,Lazada,56,7193000,646000
+2026-11-03,Shopee,175,22685000,1820000
+2026-11-03,Tokopedia,144,19980000,2079000
+2026-11-03,TikTok Shop,147,17469000,1603000
+2026-11-03,Lazada,47,6171000,587000
+2026-11-04,Shopee,188,25475000,3294000
+2026-11-04,Tokopedia,153,22796000,2496000
+2026-11-04,TikTok Shop,151,18046000,1848000
+2026-11-04,Lazada,59,8331000,1003000
+2026-11-05,Shopee,199,24010000,2846000
+2026-11-05,Tokopedia,143,19706000,2272000
+2026-11-05,TikTok Shop,166,20392000,2300000
+2026-11-05,Lazada,60,7826000,573000
+2026-11-06,Shopee,184,24180000,2652000
+2026-11-06,Tokopedia,146,21185000,2456000
+2026-11-06,TikTok Shop,164,18402000,2221000
+2026-11-06,Lazada,64,8663000,775000
+2026-11-07,Shopee,196,24128000,3121000
+2026-11-07,Tokopedia,164,24304000,1956000
+2026-11-07,TikTok Shop,180,22187000,2695000
+2026-11-07,Lazada,75,9983000,763000
+2026-11-08,Shopee,187,23832000,1968000
+2026-11-08,Tokopedia,144,20468000,2079000
+2026-11-08,TikTok Shop,152,17442000,2562000
+2026-11-08,Lazada,60,8089000,837000
+2026-11-09,Shopee,179,24279000,2271000
+2026-11-09,Tokopedia,124,17851000,1827000
+2026-11-09,TikTok Shop,167,20840000,2844000
+2026-11-09,Lazada,58,7484000,890000
+2026-11-10,Shopee,174,22717000,1637000
+2026-11-10,Tokopedia,132,19395000,2453000
+2026-11-10,TikTok Shop,167,19801000,2172000
+2026-11-10,Lazada,58,7790000,633000
+2026-11-11,Shopee,501,63923000,6934000
+2026-11-11,Tokopedia,369,54427000,5593000
+2026-11-11,TikTok Shop,467,56376000,6939000
+2026-11-11,Lazada,148,20694000,2376000
+2026-11-12,Shopee,332,45335000,3283000
+2026-11-12,Tokopedia,257,35711000,2703000
+2026-11-12,TikTok Shop,266,33871000,3472000
+2026-11-12,Lazada,92,13315000,1063000
+2026-11-13,Shopee,204,25870000,2483000
+2026-11-13,Tokopedia,167,24662000,1979000
+2026-11-13,TikTok Shop,188,21419000,2044000
+2026-11-13,Lazada,72,10294000,981000
+2026-11-14,Shopee,179,23476000,3007000
+2026-11-14,Tokopedia,169,24370000,2350000
+2026-11-14,TikTok Shop,217,24352000,3618000
+2026-11-14,Lazada,61,8471000,652000
+2026-11-15,Shopee,224,29092000,2312000
+2026-11-15,Tokopedia,162,22099000,2397000
+2026-11-15,TikTok Shop,206,25717000,2217000
+2026-11-15,Lazada,72,10269000,1118000
+2026-11-16,Shopee,199,24821000,2281000
+2026-11-16,Tokopedia,124,16572000,1678000
+2026-11-16,TikTok Shop,190,22388000,2103000
+2026-11-16,Lazada,48,6708000,695000
+2026-11-17,Shopee,198,25674000,2711000
+2026-11-17,Tokopedia,135,20161000,2222000
+2026-11-17,TikTok Shop,171,20619000,2416000
+2026-11-17,Lazada,58,7685000,919000
+2026-11-18,Shopee,170,20711000,1793000
+2026-11-18,Tokopedia,140,18776000,1979000
+2026-11-18,TikTok Shop,213,25328000,2832000
+2026-11-18,Lazada,61,8379000,876000
+2026-11-19,Shopee,176,21236000,2631000
+2026-11-19,Tokopedia,149,20230000,1544000
+2026-11-19,TikTok Shop,205,23479000,3615000
+2026-11-19,Lazada,61,8481000,630000
+2026-11-20,Shopee,193,26079000,3242000
+2026-11-20,Tokopedia,147,21418000,1894000
+2026-11-20,TikTok Shop,183,22622000,3025000
+2026-11-20,Lazada,61,8136000,820000
+2026-11-21,Shopee,224,28634000,3028000
+2026-11-21,Tokopedia,150,21143000,2455000
+2026-11-21,TikTok Shop,193,22727000,1936000
+2026-11-21,Lazada,60,8533000,794000
+2026-11-22,Shopee,225,27557000,2328000
+2026-11-22,Tokopedia,159,22636000,1948000
+2026-11-22,TikTok Shop,182,20255000,2580000
+2026-11-22,Lazada,65,8796000,1119000
+2026-11-23,Shopee,193,23864000,1779000
+2026-11-23,Tokopedia,145,19775000,1865000
+2026-11-23,TikTok Shop,189,23613000,2665000
+2026-11-23,Lazada,56,7112000,582000
+2026-11-24,Shopee,185,23750000,2962000
+2026-11-24,Tokopedia,161,21722000,1739000
+2026-11-24,TikTok Shop,199,24446000,3467000
+2026-11-24,Lazada,54,7345000,911000
+2026-11-25,Shopee,266,35927000,4625000
+2026-11-25,Tokopedia,202,29351000,3535000
+2026-11-25,TikTok Shop,226,28130000,4190000
+2026-11-25,Lazada,79,11263000,1228000
+2026-11-26,Shopee,203,24709000,2696000
+2026-11-26,Tokopedia,148,20459000,1441000
+2026-11-26,TikTok Shop,201,24927000,2222000
+2026-11-26,Lazada,58,8019000,824000
+2026-11-27,Shopee,186,23923000,2386000
+2026-11-27,Tokopedia,149,20024000,1825000
+2026-11-27,TikTok Shop,194,22184000,1888000
+2026-11-27,Lazada,59,7856000,592000
+2026-11-28,Shopee,215,26651000,2760000
+2026-11-28,Tokopedia,157,22307000,2013000
+2026-11-28,TikTok Shop,224,25382000,2301000
+2026-11-28,Lazada,72,9538000,1096000
+2026-11-29,Shopee,241,32191000,3758000
+2026-11-29,Tokopedia,181,26697000,2629000
+2026-11-29,TikTok Shop,214,24714000,2957000
+2026-11-29,Lazada,55,7082000,496000
+2026-11-30,Shopee,159,20347000,1935000
+2026-11-30,Tokopedia,160,22902000,2307000
+2026-11-30,TikTok Shop,182,21711000,2840000
+2026-11-30,Lazada,61,7976000,739000
+2026-12-01,Shopee,193,25224000,2795000
+2026-12-01,Tokopedia,153,21899000,1936000
+2026-12-01,TikTok Shop,162,18755000,2570000
+2026-12-01,Lazada,54,7478000,788000
+2026-12-02,Shopee,200,26957000,2869000
+2026-12-02,Tokopedia,162,23011000,2525000
+2026-12-02,TikTok Shop,221,26432000,2812000
+2026-12-02,Lazada,60,8010000,682000
+2026-12-03,Shopee,191,23423000,2530000
+2026-12-03,Tokopedia,155,20703000,2179000
+2026-12-03,TikTok Shop,248,29067000,2584000
+2026-12-03,Lazada,64,8521000,736000
+2026-12-04,Shopee,214,28480000,2422000
+2026-12-04,Tokopedia,137,20013000,1894000
+2026-12-04,TikTok Shop,225,25493000,3265000
+2026-12-04,Lazada,65,8281000,686000
+2026-12-05,Shopee,217,28642000,2698000
+2026-12-05,Tokopedia,148,21943000,2411000
+2026-12-05,TikTok Shop,252,29326000,3734000
+2026-12-05,Lazada,67,9202000,862000
+2026-12-06,Shopee,208,26761000,3432000
+2026-12-06,Tokopedia,155,22521000,2046000
+2026-12-06,TikTok Shop,254,30003000,2601000
+2026-12-06,Lazada,61,8355000,683000
+2026-12-07,Shopee,201,25976000,2512000
+2026-12-07,Tokopedia,154,21540000,2150000
+2026-12-07,TikTok Shop,228,25407000,3226000
+2026-12-07,Lazada,57,7545000,663000
+2026-12-08,Shopee,159,20668000,2110000
+2026-12-08,Tokopedia,164,24209000,3069000
+2026-12-08,TikTok Shop,216,26885000,3238000
+2026-12-08,Lazada,63,8844000,805000
+2026-12-09,Shopee,196,24851000,2380000
+2026-12-09,Tokopedia,157,22623000,2818000
+2026-12-09,TikTok Shop,251,29828000,3317000
+2026-12-09,Lazada,52,7326000,893000
+2026-12-10,Shopee,222,27307000,2924000
+2026-12-10,Tokopedia,157,22221000,2641000
+2026-12-10,TikTok Shop,227,25279000,2277000
+2026-12-10,Lazada,61,7841000,651000
+2026-12-11,Shopee,351,45661000,5918000
+2026-12-11,Tokopedia,259,37335000,3546000
+2026-12-11,TikTok Shop,344,38628000,3429000
+2026-12-11,Lazada,107,14171000,1120000
+2026-12-12,Shopee,522,66199000,7884000
+2026-12-12,Tokopedia,384,59255000,6119000
+2026-12-12,TikTok Shop,550,64456000,7022000
+2026-12-12,Lazada,154,20712000,2029000
+2026-12-13,Shopee,230,31199000,3673000
+2026-12-13,Tokopedia,161,22652000,2873000
+2026-12-13,TikTok Shop,287,33553000,5214000
+2026-12-13,Lazada,68,9116000,672000</script>
+<script type="text/plain" id="d-kol">kol_id,tier,platform,campaign,cost_idr,views,clicks,orders,revenue_idr
+KOL-01,Nano,TikTok,Gift Set 12.12,1800000,170026,1699,63,8817000
+KOL-01,Nano,TikTok,Sun Care Okt,1200000,114571,1082,36,5219000
+KOL-02,Nano,Instagram,Promo 11.11,1500000,167537,1600,97,12549000
+KOL-02,Nano,Instagram,Gift Set 12.12,1400000,146540,1659,72,10442000
+KOL-03,Nano,Instagram,Sun Care Okt,1200000,102220,1113,38,4982000
+KOL-03,Nano,Instagram,Gift Set 12.12,1100000,133250,1175,62,8808000
+KOL-04,Nano,Instagram,Sun Care Okt,1700000,150751,1975,68,10004000
+KOL-04,Nano,Instagram,Promo 11.11,1300000,117335,1082,70,9613000
+KOL-04,Nano,Instagram,Gift Set 12.12,1400000,132104,1317,62,7947000
+KOL-05,Nano,TikTok,Promo 11.11,1300000,135413,1287,78,10025000
+KOL-05,Nano,TikTok,Gift Set 12.12,1000000,85065,881,39,5121000
+KOL-06,Nano,Instagram,Gift Set 12.12,1000000,128538,1613,62,7848000
+KOL-07,Nano,TikTok,Promo 11.11,800000,58768,505,21,2685000
+KOL-07,Nano,TikTok,Gift Set 12.12,1600000,171406,1747,91,12174000
+KOL-07,Nano,TikTok,Sun Care Okt,1400000,102566,809,38,4675000
+KOL-08,Nano,Instagram,Sun Care Okt,1600000,118895,1322,59,7587000
+KOL-09,Nano,TikTok,Gift Set 12.12,1100000,101486,1190,65,7908000
+KOL-09,Nano,TikTok,Sun Care Okt,700000,62088,550,26,3478000
+KOL-09,Nano,TikTok,Promo 11.11,1300000,146837,1098,73,9449000
+KOL-10,Micro,TikTok,Gift Set 12.12,3500000,297995,2676,107,13315000
+KOL-10,Micro,TikTok,Sun Care Okt,5100000,375226,2158,67,9494000
+KOL-10,Micro,TikTok,Promo 11.11,4900000,251844,1388,64,7533000
+KOL-11,Micro,TikTok,Sun Care Okt,3800000,304574,1943,57,7234000
+KOL-12,Micro,TikTok,Gift Set 12.12,5400000,287777,1762,76,10832000
+KOL-12,Micro,TikTok,Sun Care Okt,5500000,317274,1894,56,6675000
+KOL-13,Micro,TikTok,Promo 11.11,5200000,479505,3533,205,27846000
+KOL-13,Micro,TikTok,Sun Care Okt,4700000,295697,2929,104,15560000
+KOL-13,Micro,TikTok,Gift Set 12.12,3700000,340762,2928,121,17819000
+KOL-14,Micro,TikTok,Promo 11.11,3900000,333627,3289,120,15089000
+KOL-14,Micro,TikTok,Gift Set 12.12,3400000,273713,1935,80,9995000
+KOL-15,Micro,TikTok,Sun Care Okt,3500000,243514,2284,86,12711000
+KOL-16,Micro,TikTok,Promo 11.11,3200000,250158,1649,66,9851000
+KOL-17,Micro,TikTok,Gift Set 12.12,2600000,228509,1800,75,10424000
+KOL-17,Micro,TikTok,Sun Care Okt,4900000,258735,2136,90,10986000
+KOL-18,Mid,TikTok,Promo 11.11,17300000,1142539,8167,316,46663000
+KOL-18,Mid,TikTok,Sun Care Okt,9700000,542656,3196,119,15655000
+KOL-19,Mid,TikTok,Sun Care Okt,10500000,522832,3440,87,10655000
+KOL-19,Mid,TikTok,Promo 11.11,21400000,755707,3138,166,21848000
+KOL-20,Mid,TikTok,Gift Set 12.12,18100000,824534,4313,148,19209000
+KOL-20,Mid,TikTok,Sun Care Okt,14700000,737031,3211,88,11253000
+KOL-20,Mid,TikTok,Promo 11.11,11800000,637509,4071,194,28812000
+KOL-21,Mid,TikTok,Gift Set 12.12,18500000,1170234,8674,277,32717000
+KOL-21,Mid,TikTok,Sun Care Okt,11500000,510364,2203,51,7153000
+KOL-22,Mid,TikTok,Gift Set 12.12,15100000,768791,5982,266,37299000
+KOL-22,Mid,TikTok,Promo 11.11,19700000,1168056,7619,262,38286000
+KOL-23,Macro,TikTok,Gift Set 12.12,57800000,2453143,11120,349,45252000
+KOL-23,Macro,TikTok,Sun Care Okt,38600000,1458111,4895,77,11188000
+KOL-24,Macro,TikTok,Gift Set 12.12,63500000,1784411,8958,163,20361000
+KOL-24,Macro,TikTok,Promo 11.11,40100000,1740063,9272,240,35865000
+KOL-25,Macro,Instagram,Gift Set 12.12,38900000,1575124,6604,140,20820000</script>
+<script type="text/plain" id="d-coh">cohort_month,cohort_size,m1,m2,m3,m4,m5
+2026-06,2718,546,417,296,286,226
+2026-07,3162,723,444,374,310,
+2026-08,2375,459,337,324,,
+2026-09,3001,590,505,,,
+2026-10,3341,733,,,,
+2026-11,3991,,,,,</script>
+
+<script>
+(function(){
+const $=id=>document.getElementById(id);
+const parse=id=>{const L=$(id).textContent.trim().split('\n');const k=L[0].split(',');return L.slice(1).map(l=>{const c=l.split(',');const o={};k.forEach((x,i)=>{o[x]=(c[i]===undefined||c[i]==='')?null:c[i]});return o})};
+const MON=['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
+const dlabel=s=>{const p=s.split('-');return (+p[2])+' '+MON[+p[1]-1]};
+const dfull=s=>dlabel(s)+' '+s.split('-')[0];
+const addDays=(s,n)=>{const p=s.split('-').map(Number);const d=new Date(Date.UTC(p[0],p[1]-1,p[2]+n));return d.getUTCFullYear()+'-'+String(d.getUTCMonth()+1).padStart(2,'0')+'-'+String(d.getUTCDate()).padStart(2,'0')};
+const nf=(n,d)=>Number(n).toLocaleString('id-ID',{minimumFractionDigits:d||0,maximumFractionDigits:d||0});
+const idr=n=>{const a=Math.abs(n);return a>=1e9?'Rp '+nf(n/1e9,2)+' M':a>=1e6?'Rp '+nf(n/1e6,a<1e7?1:0)+' jt':'Rp '+nf(n,0)};
+const pct=(x,d)=>nf(x*100,d===undefined?1:d)+'%';
+const sum=(a,f)=>a.reduce((s,x)=>s+f(x),0);
+const COL=['var(--c1)','var(--c2)','var(--c3)','var(--c4)'];
+
+const sales=parse('d-sales'), kol=parse('d-kol'), coh=parse('d-coh');
+
+/* ---- hitungan ---- */
+const days=[...new Set(sales.map(r=>r.date))].sort();
+const last=new Set(days.slice(-28)), prev=new Set(days.slice(-56,-28));
+let rc=0,rp=0,oc=0,op=0;
+sales.forEach(r=>{const v=+r.revenue_idr,o=+r.orders;if(last.has(r.date)){rc+=v;oc+=o}else if(prev.has(r.date)){rp+=v;op+=o}});
+const kcost=sum(kol,r=>+r.cost_idr), krev=sum(kol,r=>+r.revenue_idr);
+const tiers=['Nano','Micro','Mid','Macro'].map(t=>{const v=kol.filter(r=>r.tier===t);const cost=sum(v,r=>+r.cost_idr),rev=sum(v,r=>+r.revenue_idr),ord=sum(v,r=>+r.orders);return {tier:t,kols:new Set(v.map(r=>r.kol_id)).size,cost,revenue:rev,orders:ord,roas:cost?rev/cost:0,cpo:ord?cost/ord:0}}).filter(r=>r.cost>0);
+const byRoas=tiers.slice().sort((a,b)=>b.roas-a.roas);
+const have=coh.filter(r=>r.m1!==null);
+const rep=sum(have,r=>+r.m1)/sum(have,r=>+r.cohort_size);
+const wkOf=d=>{const t=new Date(d+'T00:00:00Z');const dow=(t.getUTCDay()+6)%7;t.setUTCDate(t.getUTCDate()-dow);return t.toISOString().slice(0,10)};
+const chans=[...new Set(sales.map(r=>r.channel))];
+const wm=new Map();
+sales.forEach(r=>{const w=wkOf(r.date);if(!wm.has(w)){const o={week:w,total:0};chans.forEach(c=>{o[c]=0});wm.set(w,o)}const o=wm.get(w);o[r.channel]+=+r.revenue_idr;o.total+=+r.revenue_idr});
+const weeks=[...wm.values()].sort((a,b)=>a.week<b.week?-1:1);
+const keys=chans.slice().sort((a,b)=>sum(weeks,r=>r[b])-sum(weeks,r=>r[a]));
+const kols=[...new Set(kol.map(r=>r.kol_id))].map(id=>{const v=kol.filter(r=>r.kol_id===id);const cost=sum(v,r=>+r.cost_idr),rev=sum(v,r=>+r.revenue_idr);return {id,tier:v[0].tier,platform:v[0].platform,n:v.length,cost,orders:sum(v,r=>+r.orders),rev,roas:cost?rev/cost:0}}).sort((a,b)=>b.roas-a.roas).slice(0,10);
+
+/* ---- teks ---- */
+const revC=rp?rc/rp-1:0, ordC=op?oc/op-1:0;
+$('lead').innerHTML='Dalam 28 hari terakhir, pendapatan marketplace <b class="num">'+idr(rc)+'</b>, <b>'+(revC>=0?'naik':'turun')+'</b> <b class="num">'+pct(Math.abs(revC))+'</b> dari 28 hari sebelumnya. Di kampanye KOL, tier <b>'+byRoas[0].tier+'</b> paling efisien (ROAS <b class="num">'+nf(byRoas[0].roas,1)+'x</b>), sedangkan tier <b>'+byRoas[byRoas.length-1].tier+'</b> terendah (<b class="num">'+nf(byRoas[byRoas.length-1].roas,1)+'x</b>).';
+$('t-rev').textContent=idr(rc);
+const chg=(el,v)=>{el.textContent=(v>=0?'\u25b2 ':'\u25bc ')+pct(Math.abs(v))+' vs 28 hari sebelumnya';el.className='sub num '+(v>=0?'up':'down')};
+chg($('t-rev-c'),revC);
+$('t-ord').textContent=nf(oc);chg($('t-ord-c'),ordC);
+$('t-roas').textContent=nf(krev/kcost,1)+'x';
+$('t-cost').textContent='Biaya KOL '+idr(kcost);
+$('t-rep').textContent=pct(rep);
+$('period').textContent=dfull(days[0])+' sampai '+dfull(days[days.length-1]);
+
+/* ---- tabel ---- */
+$('cohort').innerHTML=coh.map(r=>{const s=+r.cohort_size;let h='<tr><td>'+r.cohort_month+'</td><td>'+nf(s)+'</td>';['m1','m2','m3','m4','m5'].forEach(k=>{if(r[k]===null)h+='<td class="dim">\u00b7</td>';else{const v=Math.round(+r[k]/s*1000)/10;h+='<td style="background:color-mix(in srgb, var(--c1) '+Math.round(Math.min(100,v*3.2))+'%, transparent)">'+nf(v,1)+'%</td>'}});return h+'</tr>'}).join('');
+$('kol').innerHTML=kols.map(r=>'<tr><td>'+r.id+'</td><td class="l">'+r.tier+'</td><td class="l">'+r.platform+'</td><td>'+nf(r.n)+'</td><td>'+idr(r.cost)+'</td><td>'+nf(r.orders)+'</td><td>'+idr(r.rev)+'</td><td>'+nf(r.roas,1)+'x</td></tr>').join('');
+
+/* ---- tooltip ---- */
+function wireTip(box,hits,lines){
+  const tip=box.querySelector('.tip');
+  const show=(ev)=>{const i=+ev.currentTarget.getAttribute('data-i');tip.innerHTML=lines(i).map(t=>'<div>'+t+'</div>').join('');tip.hidden=false;const b=box.getBoundingClientRect();let x=ev.clientX-b.left+12;if(x+tip.offsetWidth>b.width)x=ev.clientX-b.left-tip.offsetWidth-12;tip.style.left=Math.max(0,x)+'px';tip.style.top=Math.max(0,ev.clientY-b.top-28)+'px'};
+  hits.forEach(h=>{h.addEventListener('pointermove',show);h.addEventListener('pointerdown',show);h.addEventListener('pointerleave',()=>{tip.hidden=true})});
+}
+const niceTicks=(max,n)=>{const raw=max/n,p=Math.pow(10,Math.floor(Math.log10(raw))),f=raw/p,s=(f<=1?1:f<=2?2:f<=5?5:10)*p,a=[];for(let v=0;v<=max+s*1e-6;v+=s)a.push(v);if(a[a.length-1]<max)a.push(a[a.length-1]+s);return a};
+
+/* ---- grafik mingguan ---- */
+function drawWeekly(){
+  const box=$('weekly'),W=Math.max(280,box.clientWidth),H=280,m={t:8,r:12,b:30,l:54};
+  const tk=niceTicks(Math.max.apply(null,weeks.map(r=>r.total))*1.02,5),ymax=tk[tk.length-1];
+  const iw=W-m.l-m.r,step=iw/weeks.length,bw=step*0.78;
+  const y=v=>m.t+(H-m.t-m.b)*(1-v/ymax),x=i=>m.l+i*step+(step-bw)/2;
+  let s='<svg width="'+W+'" height="'+H+'" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Pendapatan mingguan per channel selama '+weeks.length+' minggu, dari '+idr(weeks[0].total)+' sampai '+idr(weeks[weeks.length-1].total)+' per minggu">';
+  tk.forEach(v=>{s+='<line class="gl" x1="'+m.l+'" x2="'+(W-m.r)+'" y1="'+y(v)+'" y2="'+y(v)+'"/><text class="ax" x="'+(m.l-8)+'" y="'+(y(v)+4)+'" text-anchor="end">'+(v===0?'0':v>=1e9?nf(v/1e9,1)+' M':nf(v/1e6,0)+' jt')+'</text>'});
+  weeks.forEach((r,i)=>{let acc=0;keys.forEach((k,j)=>{const h0=y(acc),h1=y(acc+r[k]);s+='<rect x="'+x(i)+'" y="'+h1+'" width="'+bw+'" height="'+Math.max(0,h0-h1)+'" fill="'+COL[j%COL.length]+'"/>';acc+=r[k]})});
+  const every=Math.max(1,Math.ceil(48/step));
+  weeks.forEach((r,i)=>{if(i%every===0)s+='<text class="ax" x="'+(x(i)+bw/2)+'" y="'+(H-10)+'" text-anchor="middle">'+dlabel(r.week)+'</text>'});
+  weeks.forEach((r,i)=>{s+='<rect class="hit" data-i="'+i+'" x="'+(m.l+i*step)+'" y="'+m.t+'" width="'+step+'" height="'+(H-m.t-m.b)+'"/>'});
+  s+='</svg><div class="legend">'+keys.map((k,j)=>'<span><i style="background:'+COL[j%COL.length]+'"></i>'+k+'</span>').join('')+'</div><div class="tip" hidden></div>';
+  box.innerHTML=s;
+  wireTip(box,box.querySelectorAll('.hit'),i=>{const r=weeks[i];return ['Minggu '+dlabel(r.week)+' sampai '+dlabel(addDays(r.week,6))].concat(keys.map(k=>k+': '+idr(r[k])),['Total: '+idr(r.total)])});
+}
+
+/* ---- grafik tier ---- */
+function drawTier(){
+  const box=$('tier'),W=Math.max(260,box.clientWidth),rh=46,H=tiers.length*rh+28,m={t:4,r:46,b:24,l:58};
+  const xmax=Math.max(1.2,Math.max.apply(null,tiers.map(r=>r.roas)));
+  const x=v=>m.l+(W-m.l-m.r)*v/xmax,bh=rh*0.7;
+  let s='<svg width="'+W+'" height="'+H+'" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="ROAS KOL per tier: '+tiers.map(r=>r.tier+' '+nf(r.roas,1)+' kali').join(', ')+'">';
+  s+='<line x1="'+x(1)+'" x2="'+x(1)+'" y1="'+m.t+'" y2="'+(H-m.b)+'" stroke="var(--muted)" stroke-dasharray="4 3"/><text class="ax" x="'+(x(1)+4)+'" y="'+(H-8)+'">impas 1x</text>';
+  tiers.forEach((r,i)=>{const yy=m.t+i*rh+(rh-bh)/2;s+='<rect x="'+m.l+'" y="'+yy+'" width="'+Math.max(1,x(r.roas)-m.l)+'" height="'+bh+'" rx="3" fill="'+(r.roas<1?'var(--bad)':'var(--c1)')+'"/><text class="lbl" x="'+(m.l-8)+'" y="'+(yy+bh/2+4)+'" text-anchor="end">'+r.tier+'</text><text class="lbl" x="'+(x(r.roas)+6)+'" y="'+(yy+bh/2+4)+'">'+nf(r.roas,1)+'x</text><rect class="hit" data-i="'+i+'" x="0" y="'+(m.t+i*rh)+'" width="'+W+'" height="'+rh+'"/>'});
+  s+='</svg><div class="tip" hidden></div>';
+  box.innerHTML=s;
+  wireTip(box,box.querySelectorAll('.hit'),i=>{const r=tiers[i];return ['Tier '+r.tier+', '+r.kols+' KOL','Biaya: '+idr(r.cost),'Pendapatan: '+idr(r.revenue),'Pesanan: '+nf(r.orders),'Biaya per pesanan: '+idr(r.cpo)]});
+}
+
+function draw(){drawWeekly();drawTier()}
+draw();
+let rt;const again=()=>{clearTimeout(rt);rt=setTimeout(draw,80)};
+if('ResizeObserver' in window){new ResizeObserver(again).observe(document.querySelector('.wrap'))}else{window.addEventListener('resize',again)}
+})();
+</script>
+</body>
+</html>
